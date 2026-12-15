@@ -1,8 +1,13 @@
 # Phase 1C-0 integration and closure report
 
-- **Date:** 2026-11-26
+- **Date:** 2026-11-26; updated 2026-12-15 (PR #9 merged, repository governance applied)
 - **Status:** **The implementation is merged into `develop` and verified. Closure awaits owner
   approval.** The tag `phase-1c-0-verified` is recommended (section 8) but **not created**.
+- **Two commits, not to be confused:**
+  - **`d4ad427`** is the **verified implementation commit**: the last Phase 1C-0 code change, and the
+    commit recommended for the tag.
+  - **`9b9fffc`** is the **`develop` tip on 2026-12-15**. It adds only the two Phase 1B documents of
+    PR #9, with no code change.
 - **Scope of Phase 1C-0:** database write-target identity (G-1, G-3), a guard on every Prisma CLI
   command (G-2 part A), and a re-check of staff status and role on every request (S-1 Step 1). No
   migration and no schema change.
@@ -11,7 +16,9 @@
   - no production connection; no migrations outside CI on `ci-testing`;
   - no credential, password, role, grant or GitHub secret change;
   - the temporary Neon branch `br-morning-tree-bg5opwfi` is kept;
-  - no repository setting changed; Auto-fix is off; Phase 1C-1 is not started.
+  - Auto-fix is off; Phase 1C-1 is not started.
+- **Repository settings changed, with separate owner approval (2026-11-26):** four rulesets, secret
+  scanning and push protection (section 6).
 
 ## 1. Final merged state
 
@@ -21,8 +28,8 @@
 | #11 | G-2 A: guard inside `prisma.config.ts` for every CLI call  | `5473be4` | `0836bdb25855c3e1953362fe0c4e821ef66599a4` | 2026-11-26 08:47:42 | Claude, on owner approval, head-pinned |
 | #12 | S-1 Step 1: re-check staff `active` and role per request   | `05669cb` | `d4ad427778d761b2a608f6e3cfe1fd29d31de880` | 2026-11-26 10:06:09 | The owner (confirmed in chat)          |
 
-`develop` = **`d4ad427`**. The history is linear in merges: `be2f9df` → `d31c6bc` → `0836bdb` →
-`d4ad427`, and each merge commit has the previous `develop` tip as its first parent.
+The implementation is complete at **`d4ad427`**. The merges follow each other: `be2f9df` →
+`d31c6bc` → `0836bdb` → `d4ad427` → `9b9fffc` (PR #9, documentation only, section 7), and each merge commit has the previous `develop` tip as its first parent.
 
 **Note on PR #12.**
 
@@ -32,10 +39,12 @@
 - The owner merged #12 while that run was still in progress.
 - The combination of #11 and #12 is therefore verified by the **post-merge** `develop` run in
   section 2, not by a PR run.
-- This is exactly the gap a ruleset with "require branches to be up to date" closes (section 7 and
-  the governance proposal).
+- The `develop` and `main` rulesets, applied later the same day, now close this gap: a branch must
+  be up to date before it can merge (section 6).
 
-## 2. Final verification: `develop` at `d4ad427`
+## 2. Final verification
+
+### 2.1 Implementation commit `d4ad427`
 
 **Run `45798150572`** (workflow `CI`, event `push`, attempt 1): **success**, all three jobs.
 
@@ -57,6 +66,21 @@ database failure. They are not failures.
 **Second green run on the same commit:** `45798161369` (event `pull_request`, PR #7
 `develop` → `main`, head `d4ad427`), success on attempt 1. PR #7 is **not** merged.
 
+### 2.2 `develop` tip `9b9fffc`, after PR #9 (documentation only)
+
+**Run `49521816952`** (event `push`, attempt 1, 2026-12-15): **success**, all three jobs.
+
+| Check                           | Result                                                          |
+| ------------------------------- | --------------------------------------------------------------- |
+| Quality                         | 255 passed, 27 skipped                                          |
+| Playwright without a database   | 52 passed                                                       |
+| Live integration (`ci-testing`) | 51/51 passed                                                    |
+| Database browser tests          | 87 passed                                                       |
+| Database identity               | `br-dawn-lake-bgrg54n5`, server-reported; no pending migrations |
+| CI cleanup                      | 0 test customers and 0 test vehicles left                       |
+
+PR #7's run on the same commit, `49521827471`, also passed. PR #7 is still not merged.
+
 ## 3. Controls: completed, proposed, outstanding
 
 ### Completed and verified (in `develop` at `d4ad427`)
@@ -72,13 +96,22 @@ database failure. They are not failures.
 | Staff `active` flag and role re-read from the database on every request; ended sessions are signed out                        | `src/server/auth/guards.ts`, `/session-ended`                      | `guards.test.ts` (12), revocation E2E (3)                                  |
 | A database error during the staff check gives 503, never access (fail closed)                                                 | `guards.ts`                                                        | `guards.test.ts`                                                           |
 
-### Proposed, awaiting approval (documents in this PR; nothing implemented)
+### Applied repository governance (settings, not code)
 
-| Item                                                                                      | Document                                                                                  |
-| ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Production migrations only through a reviewed release workflow; remove the local override | `docs/decisions/0018-production-migration-release-process.md`                             |
-| G-2 part C: credential rotation and least-privilege roles                                 | `docs/operations/database-credentials-plan.md`                                            |
-| Rulesets, CODEOWNERS, secret scanning, Actions hardening                                  | `docs/operations/repository-governance-proposal.md` and `docs/operations/rulesets/*.json` |
+| Control                                                                                                             | Where                              | Evidence                                                                       |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------------------------------------------------ |
+| `develop` and `main`: PR required, three pinned CI checks, up-to-date branch, no force push, no deletion, no bypass | Rulesets `28157350` and `28157354` | Read back 2026-12-15; PR #9 went `BEHIND` → `BLOCKED` → `CLEAN` before merging |
+| `phase-*` and `v*` tags cannot be moved or deleted                                                                  | Ruleset `28157333`                 | Read back; deliberately not tested by trying                                   |
+| Only the admin can create `phase-*` and `v*` tags                                                                   | Ruleset `28157339`                 | Read back                                                                      |
+| Secret scanning and push protection                                                                                 | Repository security settings       | Enabled; 0 alerts on 2026-12-15                                                |
+
+### Proposed, awaiting approval (not implemented)
+
+| Item                                                                                                  | Document                                                                 |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Production migrations only through a reviewed release workflow; remove the local override             | `docs/decisions/0018-production-migration-release-process.md`            |
+| G-2 part C: credential rotation and least-privilege roles                                             | `docs/operations/database-credentials-plan.md`                           |
+| Expanded CODEOWNERS, Dependabot, SHA-pinned actions, cleanup-step condition, `production` environment | `docs/operations/repository-governance-proposal.md`, sections 4, 7 and 8 |
 
 ### Outstanding (known, not yet designed in detail or scheduled)
 
@@ -87,7 +120,7 @@ database failure. They are not failures.
 - The local production override still exists in `develop` (removed by ADR 0018 once approved).
 - See section 9 for priorities.
 
-## 4. CI history of the Phase 1C-0 PRs
+## 4. CI history
 
 | Run           | What                              | Tested commit                                | Result                                                                                                                 |
 | ------------- | --------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
@@ -99,6 +132,9 @@ database failure. They are not failures.
 | `45797557515` | PR #12, close and reopen          | `cadc23d` = merge onto **`d31c6bc`** (stale) | success, but did not test #11 together with #12                                                                        |
 | `45798150572` | **`develop` after #12 (push)**    | **`d4ad427`**                                | **success: quality 255, integration 51/51, database E2E 87**                                                           |
 | `45798161369` | PR #7 (`develop` → `main`)        | `d4ad427`                                    | success                                                                                                                |
+| `49519860067` | PR #9, branch updated             | `2509155` merged onto `d4ad427`              | success: quality 255, integration 51/51, database E2E 87                                                               |
+| `49521816952` | **`develop` after #9 (push)**     | **`9b9fffc`**                                | **success: quality 255, integration 51/51, database E2E 87**                                                           |
+| `49521827471` | PR #7 (`develop` → `main`)        | `9b9fffc`                                    | success                                                                                                                |
 
 ## 5. Negative database identity test (preserved evidence)
 
@@ -179,38 +215,61 @@ _prisma_migrations 3 (last 2026-11-24 10:48:56 UTC)
 - the other two jobs (quality, Playwright without a database) passed, as expected, because they
   never touch the database.
 
-## 6. Proposals (not implemented)
+## 6. Governance applied, and proposals still open
 
-- **Production migrations:** `docs/decisions/0018-production-migration-release-process.md`.
+**Applied on 2026-11-26, with owner approval:**
+
+| Ruleset ID | Protects                                                        |
+| ---------- | --------------------------------------------------------------- |
+| `28157350` | `develop`                                                       |
+| `28157354` | `main`                                                          |
+| `28157333` | Checkpoint tags `phase-*` and `v*`: no moving, no deleting      |
+| `28157339` | Checkpoint tags `phase-*` and `v*`: only the admin creates them |
+
+- The three required checks are pinned to the GitHub Actions app, id 15368.
+- Mandatory approvals: 0, because there is one maintainer. No one can bypass the branch rules.
+- Secret scanning and push protection are enabled.
+- GitHub added `require_extra_approval_for_unattributed_changes: true` to both branch rulesets. Its
+  behaviour is **not fully verified**.
+- Details, recovery steps and the earlier settings: `docs/operations/repository-governance-proposal.md`.
+
+**Still proposed, not implemented:**
+
+- **Production migrations:** ADR 0018,
+  `docs/decisions/0018-production-migration-release-process.md`.
 - **G-2 part C:** `docs/operations/database-credentials-plan.md`.
-- **Governance:** `docs/operations/repository-governance-proposal.md`, with exact ruleset payloads
-  in `docs/operations/rulesets/`.
+- **Remaining governance:** expanded CODEOWNERS, Dependabot, SHA-pinned actions, the cleanup-step
+  condition and the `production` environment.
 
-## 7. Documentation PR #9 (Phase 1B completion report)
+## 7. Documentation PR #9 (Phase 1B completion report): merged
 
-| Item         | State                                                                                                                                   |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Diff         | 1 commit `0c4ffd7`, 2 files: `docs/progress/phase-1b-completion-report.md` (+222), `docs/progress/phase-1b-e2e-verification.md` (+2 −1) |
-| Mergeability | MERGEABLE/CLEAN; a local trial merge onto `d4ad427` is clean                                                                            |
-| CI           | Green (run `45775288643`), but against merge base `be2f9df`, before any Phase 1C-0 merge                                                |
-| Overlap      | **None.** It touches neither these four documents nor any file changed by #10, #11 or #12                                               |
+| Item         | Value                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Status       | **Merged on December 15, 2026**, 10:44:44 UTC, on owner approval                                                       |
+| Merge commit | `9b9fffc954b320ee30136551780b8e8a83853c4b` (parents `d4ad427` and `2509155`)                                           |
+| PR head      | `2509155`: the original commit `0c4ffd7` plus a normal merge of `develop`; no force push                               |
+| Files        | `docs/progress/phase-1b-completion-report.md` (+222) and `docs/progress/phase-1b-e2e-verification.md` (+2 −1); no code |
+| CI before    | Run `49519860067`: success                                                                                             |
+| CI after     | Run `49521816952`: success (section 2.2)                                                                               |
 
 Its report marks S-1, G-1, G-2 and G-3 as "Open". That was true at Phase 1B closure, and the report
-is a dated record, so it should not be rewritten. This report records how they were closed.
+is a dated record, so it was merged unchanged. This report records what has been closed since: G-1,
+G-3, G-2 part A and S-1 Step 1.
 
-**Recommendation: merge #9 separately, unchanged, before this documentation PR.** First re-run its
-CI against `develop` = `d4ad427`. That keeps the Phase 1B record and the Phase 1C-0 record as two
-reviewable, dated commits.
+It was the first merge under the new rulesets.
 
 ## 8. Recommended checkpoint: `phase-1c-0-verified` (not created)
 
 - **Commit:** `d4ad427778d761b2a608f6e3cfe1fd29d31de880` (the #12 merge on `develop`).
-- **Why this commit:** it is the exact code verified by runs `45798150572` and `45798161369`. A
-  later documentation-only merge does not change the code and does not need to move the checkpoint.
+- **Why this commit:** it is the exact code verified by runs `45798150572` and `45798161369`. The
+  current `develop` tip `9b9fffc` only adds documentation, so the checkpoint stays on `d4ad427`.
 - **Meaning:** Phase 1C-0's **implementation** is verified: identity guard, Prisma CLI guard and
   staff re-validation.
-- **Not included:** G-2 part C credential and permission work, the production release process,
-  rulesets, full session revocation and sign-in auditing. These are open (section 9).
+- **Not included, still open (section 9):** G-2 part C credential and permission work, the
+  production release process, full session revocation and sign-in auditing.
+- **Rulesets** are repository settings, applied after `d4ad427`; no commit contains them. The tag
+  ruleset will protect this tag once it exists.
+- Creating the tag needs separate owner approval.
 
 ## 9. Remaining security work, in priority order
 
@@ -220,30 +279,32 @@ Definitions used for "blocks":
 - **Public booking deployment** is any internet-reachable deployment of `/book`.
 - **Production deployment** is real use against the production database.
 
-| #   | Item                                                                                                                                                    | State                                         | Blocks 1C-1                                                        | Blocks public booking                                | Blocks production |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------- | ----------------- |
-| 1   | **Repository governance**: rulesets on `develop`, `main` and tags; secret scanning and push protection; expanded CODEOWNERS                             | Proposed                                      | **Yes** (recommended gate: cheap, and the merge gap above is real) | Yes                                                  | Yes               |
-| 2   | **G-2 part C, stages C, D, T**: rotate inherited `neondb_owner` passwords on `ci-testing`, `development`, the temporary branch; `gms_app` with DML only | Proposed (each step separately approved)      | No                                                                 | **Yes**                                              | Yes               |
-| 3   | **Production migration policy** (ADR 0018): remove the local override; release workflow with environment approval and backup                            | Proposed                                      | No                                                                 | Yes, if that deployment uses the production database | **Yes**           |
-| 4   | **Full server-side session revocation** (S-1 Step 2, `auth_sessions`): sign-out and deactivation revoke the session itself                              | Not implemented (Phase 1C-1 table, 1C-6 code) | No (1C-1 creates its table)                                        | **Yes**                                              | Yes               |
-| 5   | **Authentication audit logging** (S-3, `auth_events`): sign-in success, failure, sign-out, revocation in an append-only table                           | Not implemented (Phase 1C-1 table, 1C-6 code) | No (1C-1 creates its table)                                        | **Yes**                                              | Yes               |
-| 6   | **G-2 part C, stage P**: rotate production, `gms_app` on production, project-scoped backup key                                                          | Proposed; after #3                            | No                                                                 | Yes, if on production                                | **Yes**           |
-| —   | **S-1 Step 1**: staff status and role re-validated on every request                                                                                     | **Completed** (PR #12)                        | —                                                                  | —                                                    | —                 |
+| #   | Item                                                                                                                                                    | State                                         | Blocks 1C-1                 | Blocks public booking                                | Blocks production                                                 |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- | --------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------- |
+| 1   | **G-2 part C, stages C, D, T**: rotate inherited `neondb_owner` passwords on `ci-testing`, `development`, the temporary branch; `gms_app` with DML only | Proposed (each step separately approved)      | No                          | **Yes**                                              | Yes                                                               |
+| 2   | **Production migration policy** (ADR 0018): remove the local override; release workflow with environment approval and backup                            | Proposed                                      | No                          | Yes, if that deployment uses the production database | **Yes**                                                           |
+| 3   | **Full server-side session revocation** (S-1 Step 2, `auth_sessions`): sign-out and deactivation revoke the session itself                              | Not implemented (Phase 1C-1 table, 1C-6 code) | No (1C-1 creates its table) | **Yes**                                              | Yes                                                               |
+| 4   | **Authentication audit logging** (S-3, `auth_events`): sign-in success, failure, sign-out, revocation in an append-only table                           | Not implemented (Phase 1C-1 table, 1C-6 code) | No (1C-1 creates its table) | **Yes**                                              | Yes                                                               |
+| 5   | **G-2 part C, stage P**: rotate production, `gms_app` on production, project-scoped backup key                                                          | Proposed; after #2                            | No                          | Yes, if on production                                | **Yes**                                                           |
+| 6   | **Remaining governance**: expanded CODEOWNERS, Dependabot, SHA-pinned actions, cleanup-step condition; `production` environment (with ADR 0018)         | Proposed                                      | No                          | No (recommended first)                               | **Yes** for the `production` environment; the rest is recommended |
+| —   | **Core repository governance**: rulesets on `develop`, `main` and tags; secret scanning and push protection                                             | **Completed** (2026-11-26)                    | —                           | —                                                    | —                                                                 |
+| —   | **S-1 Step 1**: staff status and role re-validated on every request                                                                                     | **Completed** (PR #12)                        | —                           | —                                                    | —                                                                 |
 
 Also carried, lower priority: Kiswahili review, Auth.js beta, `npm audit` findings in dev tooling,
-CI concurrency queue (governance 4.6), cleanup-step condition (governance 4.7), the local
-`neon-connectivity` timeout flake.
+the CI concurrency queue (governance document, section 7, item 6) and the local `neon-connectivity`
+timeout flake.
 
 ## 10. Outstanding risks
 
-| #   | Risk                                                                                                        | Handling                                                       |
-| --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| 1   | One `neondb_owner` password inherited from production may be valid on all branches (not tested)             | G-2 part C, stages C1 → D1 → T1 → P1                           |
-| 2   | No branch protection or rulesets. PR #12 was merged while its only PR run tested a stale merge ref          | Governance proposal, rulesets with strict checks               |
-| 3   | Secret scanning and push protection are off on a **public** repository (history scan: clean)                | Governance proposal, section 4                                 |
-| 4   | The CI concurrency group can cancel a waiting database job                                                  | Required checks; later per-PR Neon branches                    |
-| 5   | The app runtime and CI use the owner role, which has DDL rights                                             | G-2 part C (`gms_app`)                                         |
-| 6   | The local production override is still in `develop`                                                         | ADR 0018                                                       |
-| 7   | Staff sign-out is cookie-only; a stolen session cookie stays valid until expiry if the account stays active | S-1 Step 2                                                     |
-| 8   | The `gh` token on the maintainer's machine has admin rights, so AI-assisted sessions can merge              | Governance section 5: rulesets without bypass, narrower tokens |
-| 9   | Infrastructure ids (project, branch, endpoint) are public. They are not credentials                         | Accept, or make the repository private                         |
+| #   | Risk                                                                                                                                                           | Handling                                                                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 1   | One `neondb_owner` password inherited from production may be valid on all branches (not tested)                                                                | G-2 part C, stages C1 → D1 → T1 → P1                                                         |
+| 2   | **Closed:** no branch protection or rulesets (how PR #12 merged on a stale CI run)                                                                             | Rulesets `28157350` and `28157354`, active since 2026-11-26                                  |
+| 3   | **Closed:** secret scanning and push protection were off on a **public** repository                                                                            | Both enabled on 2026-11-26; 0 alerts on 2026-12-15                                           |
+| 4   | The CI concurrency group can cancel a waiting database job                                                                                                     | Reduced: the required check now blocks the merge until a re-run. Later, per-PR Neon branches |
+| 5   | The app runtime and CI use the owner role, which has DDL rights                                                                                                | G-2 part C (`gms_app`)                                                                       |
+| 6   | The local production override is still in `develop`                                                                                                            | ADR 0018                                                                                     |
+| 7   | Staff sign-out is cookie-only; a stolen session cookie stays valid until expiry if the account stays active                                                    | S-1 Step 2                                                                                   |
+| 8   | The `gh` token on the maintainer's machine has admin rights. It cannot bypass the branch rules, but it can edit or disable the rulesets                        | Open. Narrower tokens for automation (governance document, section 5)                        |
+| 9   | Infrastructure ids (project, branch, endpoint) are public. They are not credentials                                                                            | Accept, or make the repository private                                                       |
+| 10  | The effect of the GitHub-added `require_extra_approval_for_unattributed_changes: true` is not fully verified; it might hold up PRs from bots or other accounts | Check with the first such PR                                                                 |
